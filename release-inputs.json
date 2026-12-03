@@ -21,18 +21,18 @@
       "platforms": [
         {
           "platform": "linux/arm64",
-          "sha256": "a15c00ae43f61525d9820ba3b7c723093228dcb5ed26c1285ca9760f7c95adf9",
-          "size": 400025168,
-          "url": "https://downloads.claude.ai/claude-code-releases/2.1.334/linux-arm64/claude"
+          "sha256": "118fd760c9d782a5068216f28fb5c6f47cdfe14cec629c9236685a96670dc6c8",
+          "size": 402974288,
+          "url": "https://downloads.claude.ai/claude-code-releases/2.1.335/linux-arm64/claude"
         },
         {
           "platform": "linux/amd64",
-          "sha256": "38f89b5acce0c658cd0145adb53b27bcd26fa046f068d858f2df98c9f0467b05",
-          "size": 417153592,
-          "url": "https://downloads.claude.ai/claude-code-releases/2.1.334/linux-x64/claude"
+          "sha256": "bddfd8542422b9ffa26d9d21e5cad439fa825a211ec471cbe36b79ba51fbd848",
+          "size": 420069944,
+          "url": "https://downloads.claude.ai/claude-code-releases/2.1.335/linux-x64/claude"
         }
       ],
-      "version": "2.1.334"
+      "version": "2.1.335"
     },
     "codex": {
       "allowed_members": [
