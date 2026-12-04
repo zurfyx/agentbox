@@ -21,18 +21,18 @@
       "platforms": [
         {
           "platform": "linux/arm64",
-          "sha256": "118fd760c9d782a5068216f28fb5c6f47cdfe14cec629c9236685a96670dc6c8",
-          "size": 402974288,
-          "url": "https://downloads.claude.ai/claude-code-releases/2.1.335/linux-arm64/claude"
+          "sha256": "5b207a0c4799f8bc968e43015ea783449df6467bd5b4e44b565d199afaad1267",
+          "size": 408675840,
+          "url": "https://downloads.claude.ai/claude-code-releases/2.1.336/linux-arm64/claude"
         },
         {
           "platform": "linux/amd64",
-          "sha256": "bddfd8542422b9ffa26d9d21e5cad439fa825a211ec471cbe36b79ba51fbd848",
-          "size": 420069944,
-          "url": "https://downloads.claude.ai/claude-code-releases/2.1.335/linux-x64/claude"
+          "sha256": "5d3404165dbce2799e52375361a3704151c927cdb1c7d2b42ec7847aa21f26da",
+          "size": 425918952,
+          "url": "https://downloads.claude.ai/claude-code-releases/2.1.336/linux-x64/claude"
         }
       ],
-      "version": "2.1.335"
+      "version": "2.1.336"
     },
     "codex": {
       "allowed_members": [
@@ -95,20 +95,20 @@
       "platforms": [
         {
           "platform": "linux/arm64",
-          "sha256": "607daed39194a57a0ce487e8dd201004c7648e2a07e7bda7d03a275f03e1a24c",
-          "size": 193746144,
+          "sha256": "9f1bb312a958178ac3e08a1cadb39a9f1a7eaa8db49de69108e53c4500a5e90a",
+          "size": 189665556,
           "target": "aarch64-unknown-linux-musl",
-          "url": "https://releases.openai.com/codex/releases/0.173.0/codex-package-aarch64-unknown-linux-musl.tar.gz"
+          "url": "https://releases.openai.com/codex/releases/0.174.0/codex-package-aarch64-unknown-linux-musl.tar.gz"
         },
         {
           "platform": "linux/amd64",
-          "sha256": "9ea3669c8878de6578d8ad86653362d9f06b2bc285247a15857a7f845ce13dec",
-          "size": 191939769,
+          "sha256": "c354d08714521549f1b7f68de00c1eceab1672ef621f421e803ba056a7a51013",
+          "size": 187892105,
           "target": "x86_64-unknown-linux-musl",
-          "url": "https://releases.openai.com/codex/releases/0.173.0/codex-package-x86_64-unknown-linux-musl.tar.gz"
+          "url": "https://releases.openai.com/codex/releases/0.174.0/codex-package-x86_64-unknown-linux-musl.tar.gz"
         }
       ],
-      "version": "0.173.0"
+      "version": "0.174.0"
     }
   }
 }
