@@ -1,0 +1,75 @@
+---
+// A docs page: README.md at /docs, docs/<page>.md at /docs/<page>. The sidebar, the group label
+// and previous/next come from the README's Documentation section (docsNav).
+import { getCollection, render } from "astro:content";
+import Base from "../../layouts/Base.astro";
+import { getRelease } from "../../lib/get-release";
+import { REPOSITORY_URL, descriptionOf, docsNav, sitePath, titleOf } from "../../repo-docs";
+import "../../styles/docs.css";
+
+export async function getStaticPaths() {
+  const entries = await getCollection("docs");
+  return entries.map((entry) => ({
+    params: { slug: entry.id === "README" ? undefined : entry.id.replace(/^docs\//, "") },
+    props: { entry },
+  }));
+}
+
+const { entry } = Astro.props;
+const { Content } = await render(entry);
+const file = `${entry.id}.md`;
+const path = sitePath(file)!;
+const nav = docsNav();
+const pages = nav.flatMap((group) => group.pages.map((page) => ({ ...page, group: group.label })));
+const index = pages.findIndex((page) => page.link === path);
+const current = pages[index];
+const previous = index > 0 ? pages[index - 1] : undefined;
+const next = pages[index + 1];
+const body = entry.body ?? "";
+const release = await getRelease();
+---
+
+<Base
+  title={`${titleOf(body)} · Agentbox docs`}
+  description={current?.about || descriptionOf(body)}
+  sourceCommit={release.sourceCommit}
+>
+  <div class="docs wrap">
+    <nav class="sidebar" aria-label="Documentation">
+      {
+        nav.map((group) => (
+          <section>
+            <h2>{group.label}</h2>
+            <ul>
+              {group.pages.map((page) => (
+                <li>
+                  <a href={page.link} aria-current={page.link === path ? "page" : undefined}>
+                    {page.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))
+      }
+    </nav>
+    <article>
+      {current && <p class="eyebrow">{current.group}</p>}
+      <div class="prose">
+        <Content />
+      </div>
+      <nav class="pager" aria-label="Previous and next">
+        {previous ? (
+          <a class="previous" href={previous.link}><small>Previous</small><span>{previous.label}</span></a>
+        ) : (
+          <span />
+        )}
+        {next && <a class="next" href={next.link}><small>Next</small><span>{next.label}</span></a>}
+      </nav>
+      <footer class="source">
+        <a href={`${path}.md`}>View as Markdown</a>
+        <a href={`${REPOSITORY_URL}/blob/main/${file}`}>Edit on GitHub</a>
+      </footer>
+    </article>
+  </div>
+</Base>

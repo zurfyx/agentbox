@@ -13,7 +13,6 @@ interface Props {
 const { title, description, sourceCommit } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const ogImage = new URL("/og.png", Astro.site);
-const docs = `${REPOSITORY_URL}/blob/main/docs`;
 ---
 
 <!doctype html>
@@ -62,8 +61,8 @@ const docs = `${REPOSITORY_URL}/blob/main/docs`;
       </a>
       <nav aria-label="Primary">
         <ul>
-          <li><a href={`${docs}/usage.md`}>Docs</a></li>
-          <li><a href={`${docs}/security.md`}>Security</a></li>
+          <li><a href="/docs">Docs</a></li>
+          <li><a href="/docs/security">Security</a></li>
           <li>
             <a class="github" href={REPOSITORY_URL}>
               <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" fill="currentColor">

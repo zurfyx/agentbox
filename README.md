@@ -63,17 +63,25 @@ only when you launch an agent or explicitly run a lifecycle operation; package
 installation itself does not create `~/.agentbox`, run Docker, or download an
 agent.
 
-## Learn more
+## Documentation
 
-- [Usage and operations](docs/usage.md): arguments, authentication, lifecycle
-  commands, state, the optional host bridge, and troubleshooting
-- [Command reference](docs/commands.md): every command and option, made from
-  the same source as `agentbox --help`
-- [Security](docs/security.md): host mounts, credentials, trust boundaries, and
-  preparation isolation
-- [Development](docs/development.md): source checkouts and repository checks
-- [Release operations](docs/release.md): release invariants, automation,
-  rollout, recovery, and verification
+The same pages are at [agentbox.rovira.sh/docs](https://agentbox.rovira.sh/docs),
+which reads this section for its sidebar.
+
+### Using Agentbox
+
+| Page                                     | What it covers                                                            |
+| ---------------------------------------- | ------------------------------------------------------------------------- |
+| [Usage and operations](docs/usage.md)    | Launching, authentication, state, the host bridge and troubleshooting     |
+| [Command reference](docs/commands.md)    | Every command and option, made from the same source as `agentbox --help` |
+| [Security](docs/security.md)             | Host mounts, credentials, trust boundaries and preparation isolation      |
+
+### Changing Agentbox
+
+| Page                                     | What it covers                                                     |
+| ---------------------------------------- | ------------------------------------------------------------------ |
+| [Development](docs/development.md)       | Source checkouts and repository checks                             |
+| [Release operations](docs/release.md)    | Release invariants, automation, rollout, recovery and verification |
 
 `agentbox setup` can eagerly prepare both agents, and `agentbox doctor` provides
 read-only diagnostics, but neither is required before the first launch. Run

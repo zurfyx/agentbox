@@ -39,7 +39,7 @@ why: a check that did not run has not passed.
 | ------------------------------------------------- | ----------------------------------------------------------- |
 | a command, selector, option or flag (`cli.json`)  | `npm run docs:reference`, commit what it writes, then below |
 | `libexec/`, `bin/`, `completions/` or `runtime/`  | `npm run check`                                             |
-| a page in `README.md` or `docs/`                  | `npm run docs:check`, `npm run docs:lint`, `npm test`       |
+| a page in `README.md` or `docs/`                  | `npm run docs:lint`, `npm test`, and the site's build below |
 | the site, in `site/`                              | `npm test`, then in `site/`: `npm run check`, `npm run build` |
 | a skill, or this file                             | `npm run docs:check`, `npm test`                            |
 | anything, before pushing                          | `npm run check`, and `npm run docs:lint` for docs           |

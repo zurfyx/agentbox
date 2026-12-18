@@ -6,12 +6,13 @@
   "type": "module",
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build",
+    "build": "astro build && node scripts/check-links.mjs",
     "preview": "astro preview",
     "snapshot": "node scripts/snapshot-release.mjs",
     "check": "astro check"
   },
   "dependencies": {
+    "@astrojs/markdown-remark": "7.3.4",
     "@fontsource-variable/archivo": "5.3.0",
     "@fontsource-variable/martian-mono": "5.3.0",
     "astro": "7.4.2"
@@ -21,6 +22,8 @@
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
+    "@types/node": "24.19.5",
+    "github-slugger": "2.0.0",
     "typescript": "6.0.3"
   }
 }
