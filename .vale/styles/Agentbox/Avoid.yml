@@ -1,0 +1,12 @@
+# docs-voice: words that judge how hard something is for the reader.
+extends: existence
+message: "Avoid '%s': it says how hard something is, which the reader decides."
+level: warning
+ignorecase: true
+tokens:
+  - simple
+  - simply
+  - easy
+  - easily
+  - just
+  - obviously

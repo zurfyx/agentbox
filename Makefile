@@ -3,9 +3,9 @@ SHELL := bash
 
 .DEFAULT_GOAL := help
 
-.PHONY: check test test-unit test-static lint format format-check install-hooks docker-build help
+.PHONY: check test test-unit test-static lint format format-check docs-check docs-lint docs-reference install-hooks docker-build help
 
-check: test lint format-check ## Run the complete local/CI quality gate
+check: test lint format-check ## Run the complete local/CI quality gate (no network; prose rules: make docs-lint)
 
 test: ## Run all deterministic tests (no Docker or network)
 	npm test
@@ -21,6 +21,15 @@ lint: ## Run ShellCheck on shell entry points
 
 format-check: ## Check shell formatting without changing files
 	npm run format:check
+
+docs-check: ## Quickly check the command reference is current and skills are linked (npm test does too)
+	npm run docs:check
+
+docs-lint: ## Run the prose rules on README.md and docs/ (Vale; npm run docs:setup once)
+	npm run docs:lint
+
+docs-reference: ## Write docs/commands.md and the help's grammar from cli.json
+	npm run docs:reference
 
 format: ## Format shell entry points
 	npm run format

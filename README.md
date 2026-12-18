@@ -67,6 +67,8 @@ agent.
 
 - [Usage and operations](docs/usage.md): arguments, authentication, lifecycle
   commands, state, the optional host bridge, and troubleshooting
+- [Command reference](docs/commands.md): every command and option, made from
+  the same source as `agentbox --help`
 - [Security](docs/security.md): host mounts, credentials, trust boundaries, and
   preparation isolation
 - [Development](docs/development.md): source checkouts and repository checks

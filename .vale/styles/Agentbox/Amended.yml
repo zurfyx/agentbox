@@ -1,0 +1,10 @@
+# docs-voice, "Rewritten, never amended": a page reads as if written today.
+# A warning, never an error: the same words can describe behaviour ("a tab that is no longer open").
+extends: existence
+message: "'%s' reads as an amendment. Describe what is, as if written today; history goes in git."
+level: warning
+ignorecase: true
+tokens:
+  - previously
+  - no longer
+  - as of

@@ -121,7 +121,7 @@ this does not remove their vendor credentials or network access.
 
 ## Optional host bridge
 
-The `onhost` bridge's dedicated key grants a full shell as your Mac user—the
+The `onhost` bridge's dedicated key grants a full shell as your Mac user: the
 same broad authority as the host mounts. To revoke it, remove its marked line
 from `~/.ssh/authorized_keys` and delete
 `~/.agentbox/.ssh/id_agentbox_host`. macOS privacy controls can block SSH

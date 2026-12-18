@@ -1,0 +1,7 @@
+# docs-voice: one idea per sentence. Aim for under 25 words; over 40 is an error.
+extends: occurrence
+message: 'This sentence is over 40 words. Give each idea its own sentence.'
+scope: sentence
+level: error
+max: 40
+token: '[^\s]+'

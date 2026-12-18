@@ -31,6 +31,10 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Run authoritative checks
         run: make check
+      - name: Install the pinned Vale for the prose rules
+        run: npm run docs:setup
+      - name: Run the prose rules on README.md and docs/
+        run: make docs-lint
 
   host:
     name: host (${{ matrix.os }})
@@ -54,6 +58,11 @@ jobs:
           echo "$RUNNER_TEMP/ci-tools/bin" >> "$GITHUB_PATH"
       - name: Check jq, which the tests call and the runner image provides
         run: jq --version
+      - name: Install fish
+        # fish runs the live fish completion checks. Only on Apple silicon: Intel has no bottle
+        # for it, and building it (with rust and llvm) does not fit the job's time.
+        if: ${{ matrix.os == 'macos-15' }}
+        run: brew install fish
       - name: Install locked development dependencies
         run: npm ci --ignore-scripts
       - name: Run host checks

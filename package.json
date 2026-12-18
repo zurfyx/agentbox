@@ -11,6 +11,10 @@
     "lint": "tests/check-shell.sh",
     "format": "node tests/check-format.mjs --write",
     "format:check": "node tests/check-format.mjs",
+    "docs:setup": "node scripts/install-vale.mjs",
+    "docs:check": "node scripts/docs-check.mjs",
+    "docs:lint": "node scripts/docs-lint.mjs",
+    "docs:reference": "node scripts/cli-reference.mjs",
     "precommit": "npm run test:unit && npm run lint",
     "check": "npm run test && npm run lint && npm run format:check"
   },

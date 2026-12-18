@@ -268,6 +268,8 @@ test("updater --write changes only vendor inputs and retains source sentinels", 
   const tree = resolve(dir, "tree");
   cpSync(ROOT, tree, {
     recursive: true,
+    // Links stay as written (.claude/skills, CLAUDE.md): resolved, they would point back here.
+    verbatimSymlinks: true,
     filter: (source) =>
       ![".git", ".audit", "dist", "node_modules"].includes(source.split("/").at(-1)),
   });
@@ -376,6 +378,7 @@ test("updater fails closed on vendor downgrades and same-version record drift", 
       const tree = resolve(dir, "tree");
       cpSync(ROOT, tree, {
         recursive: true,
+        verbatimSymlinks: true,
         filter: (source) =>
           ![".git", ".audit", "dist", "node_modules"].includes(source.split("/").at(-1)),
       });

@@ -139,15 +139,10 @@ SSH remotes need separate user configuration; HTTPS is the supported default.
 
 ## Lifecycle commands
 
-| Command | Behavior |
-| --- | --- |
-| `agentbox setup` | Eagerly prepare, verify, isolated-smoke-test, and select both agents for the exact installed release unless a manual rollback hold is active. |
-| `agentbox setup --reset-selector` | After full validation, replace an invalid or held selector with the installed release and discard its previous-selection history. |
-| `agentbox update` | Upgrade the parent Homebrew package, then prepare its pinned release. A checkout prints source-update guidance instead. |
-| `agentbox rollback --accept-vendor-state-risk` | Locally verify and select the immediately previous managed release, acknowledging that vendor-owned state is not reverted. |
-| `agentbox info [--json]` | Show the installed target and active/previous selection without creating state or contacting Docker or network services; an unrendered checkout reports `uninstalled`. |
-| `agentbox doctor [--json]` | Perform read-only integrity and engine diagnosis. It never runs vendor code, pulls, repairs, or creates a container. |
-| `agentbox --help`, `agentbox --version` | Show daemon-independent help and the Agentbox version. |
+`setup`, `update`, `rollback`, `doctor` and `info` manage the installed and
+selected releases. Each command and its options are in the
+[Command reference](commands.md), which is made from the same source as
+`agentbox --help`.
 
 ### Updates, rollback, and failures
 
