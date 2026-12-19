@@ -1,14 +1,32 @@
 # Agentbox website
 
 The landing page and the docs, built with [Astro](https://astro.build) as
-static pages and deployed on Vercel with `site/` as the project root.
+static pages and served by Cloudflare Workers as static assets, at
+agentbox.rovira.sh. Workers Builds builds and deploys every push to `main`, and
+every other branch gets a preview; `wrangler.jsonc` says how.
 
 ```sh
 cd site
 npm install
 npm run dev       # http://localhost:4321
-npm run build     # static output in dist/, then the link check
+npm run build     # static output in dist/, then the link and hosting checks
+npx wrangler dev  # dist/ as Cloudflare serves it, http://localhost:8787
 ```
+
+## Hosting
+
+`wrangler.jsonc` serves `dist/` at the site's one address, without trailing
+slashes, with `src/pages/404.astro` for an address the site does not have.
+`public/_headers` holds the headers every answer carries.
+`tests/site-hosting.test.mjs` holds both to the site's own settings, and
+`scripts/check-hosting.mjs` fails the build when a page lacks the analytics
+beacon or carries two.
+
+Every page carries Cloudflare Web Analytics' beacon (`src/layouts/Base.astro`,
+with the token in `src/repo-docs.ts`): page views and Core Web Vitals, with no
+cookies. It is the only one: the rovira.sh zone injects its own beacon into
+the pages it serves, and `worker.js` marks every page `no-transform`, which
+keeps it out.
 
 ## Release data
 

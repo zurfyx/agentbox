@@ -1,0 +1,64 @@
+---
+// The page for an address the site does not have, served with a 404 (wrangler.jsonc's
+// not_found_handling). It points back to the pages that exist.
+import Base from "../layouts/Base.astro";
+import ArrowLink from "../components/ArrowLink.astro";
+import { getRelease } from "../lib/get-release";
+
+const release = await getRelease();
+---
+
+<Base
+  title="Page not found · Agentbox"
+  description="This address is not a page of the Agentbox site."
+  sourceCommit={release.sourceCommit}
+  notFound
+>
+  <section class="missing wrap" aria-labelledby="missing-title">
+    <p class="code tnum">404</p>
+    <h1 id="missing-title">There is no page at this address.</h1>
+    <p class="lede">It may have moved. The docs start from the README, and every page is listed there.</p>
+    <ul>
+      <li><ArrowLink href="/docs">Read the docs</ArrowLink></li>
+      <li><ArrowLink href="/">Go to the home page</ArrowLink></li>
+    </ul>
+  </section>
+</Base>
+
+<style>
+  .missing {
+    display: grid;
+    justify-items: start;
+    gap: var(--s-5);
+    padding-block: clamp(var(--s-7), 8vw, var(--s-9)) clamp(var(--s-8), 10vw, var(--s-10));
+  }
+
+  .code {
+    color: var(--ink-3);
+    font-family: var(--font-martian), monospace;
+    font-size: 0.875rem;
+  }
+
+  h1 {
+    font-size: clamp(2rem, 1.4rem + 2.4vw, 3.25rem);
+  }
+
+  h1,
+  .lede {
+    max-width: 38rem;
+  }
+
+  .lede {
+    color: var(--ink-2);
+    font-size: clamp(1.125rem, 1rem + 0.45vw, 1.3125rem);
+    line-height: 1.5;
+  }
+
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-5);
+    padding: 0;
+    list-style: none;
+  }
+</style>
