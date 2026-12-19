@@ -1,0 +1,69 @@
+name: Live site
+
+# What the build can't see: agentbox.rovira.sh as Cloudflare serves it. The rovira.sh zone's Web
+# Analytics must stay on JS Snippet installation (site/README.md): were it to inject its own
+# beacon, every page would be counted twice. And a page must reach a browser compressed, which a
+# `no-transform` anywhere would stop. Runs every day, by hand, and after each push to main once
+# Workers Builds has had time to deploy it.
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+# One check at a time: a newer push's supersedes an older one's.
+concurrency:
+  group: live-site
+  cancel-in-progress: true
+
+jobs:
+  served:
+    name: served pages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Wait for the deploy
+        if: github.event_name == 'push'
+        run: sleep 240
+      - name: One analytics beacon, and HTML compressed
+        run: |
+          set -euo pipefail
+          ua='Mozilla/5.0 (compatible; agentbox-live-site-check)'
+          failed=0
+          for url in https://agentbox.rovira.sh/ https://agentbox.rovira.sh/docs; do
+            # One answer, asked for as a browser asks; the status and encoding are the final
+            # attempt's, whatever --retry did before it.
+            if ! answer=$(curl -sS --retry 3 --retry-all-errors -A "$ua" -H 'Accept: text/html' \
+              --compressed -o page.html -w '%{http_code} %header{content-encoding}' "$url"); then
+              echo "::error::$url could not be reached"
+              failed=1
+              continue
+            fi
+            status=${answer%% *}
+            encoding=${answer#* }
+            # The tags that load the beacon (Cloudflare's own puts a version after the name), not
+            # a page's words about it: the same rule as the build's check.
+            beacons=$(tr '\n' ' ' < page.html | { grep -oE "<script[^>]*src=[\"'][^\"']*static\.cloudflareinsights\.com/beacon\.min\.js" || true; } | wc -l | tr -d ' ')
+            echo "$url: $status, content-encoding '${encoding:-none}', $beacons analytics beacon(s)"
+            if [ "$status" != 200 ]; then
+              echo "::error::$url answered $status, not 200"
+              failed=1
+              continue
+            fi
+            case "$encoding" in
+              gzip | br | zstd) ;;
+              *)
+                echo "::error::$url is served with content-encoding '${encoding:-none}', not compressed: a no-transform on the page, or the zone's compression settings?"
+                failed=1
+                ;;
+            esac
+            if [ "$beacons" -ne 1 ]; then
+              echo "::error::$url loads the analytics beacon $beacons times, not once: is the rovira.sh zone's Web Analytics injecting its own (site/README.md)?"
+              failed=1
+            fi
+          done
+          exit "$failed"
