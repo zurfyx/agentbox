@@ -53,6 +53,9 @@ jobs:
       # /bin/bash). It and ShellCheck are pinned, the same on both Macs, and not from Homebrew:
       # it has no bottles for Intel, where it would build them from source past the job's time.
       - name: Build the pinned Bash 5 and install the pinned ShellCheck
+        # The downloads' own limits are per try and per source; this bounds the step, so a
+        # source that is slow everywhere fails here, with time left to say so.
+        timeout-minutes: 15
         run: |
           scripts/install-ci-tools.sh "$RUNNER_TEMP/ci-tools" bash shellcheck
           echo "$RUNNER_TEMP/ci-tools/bin" >> "$GITHUB_PATH"
