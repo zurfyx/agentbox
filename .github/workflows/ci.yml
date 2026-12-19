@@ -23,8 +23,10 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install system checks
-        run: sudo apt-get update && sudo apt-get install --yes shellcheck shfmt
+      - name: Install the pinned ShellCheck
+        run: |
+          scripts/install-ci-tools.sh "$RUNNER_TEMP/ci-tools" shellcheck
+          echo "$RUNNER_TEMP/ci-tools/bin" >> "$GITHUB_PATH"
       - name: Install locked development dependencies
         run: npm ci --ignore-scripts
       - name: Run authoritative checks
@@ -43,8 +45,15 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install host dependencies
-        run: brew install bash jq shellcheck shfmt
+      # Bash 5 runs the repository's scripts and tests (bin/agentbox itself runs on the image's
+      # /bin/bash). It and ShellCheck are pinned, the same on both Macs, and not from Homebrew:
+      # it has no bottles for Intel, where it would build them from source past the job's time.
+      - name: Build the pinned Bash 5 and install the pinned ShellCheck
+        run: |
+          scripts/install-ci-tools.sh "$RUNNER_TEMP/ci-tools" bash shellcheck
+          echo "$RUNNER_TEMP/ci-tools/bin" >> "$GITHUB_PATH"
+      - name: Check jq, which the tests call and the runner image provides
+        run: jq --version
       - name: Install locked development dependencies
         run: npm ci --ignore-scripts
       - name: Run host checks
