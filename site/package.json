@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build && node scripts/check-links.mjs",
+    "build": "astro build && node scripts/check-links.mjs && node scripts/check-hosting.mjs",
     "preview": "astro preview",
     "snapshot": "node scripts/snapshot-release.mjs",
     "check": "astro check"
@@ -24,6 +24,7 @@
     "@astrojs/check": "0.9.12",
     "@types/node": "24.19.5",
     "github-slugger": "2.0.0",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "wrangler": "4.176.0"
   }
 }

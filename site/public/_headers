@@ -1,0 +1,11 @@
+# The headers every answer carries, read by Workers assets (wrangler.jsonc).
+/*
+  Strict-Transport-Security: max-age=63072000
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+# Astro names these files by their content, so a changed file has a new name.
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable

@@ -15,6 +15,13 @@ export { REPOSITORY_URL };
 export const SITE = "https://agentbox.rovira.sh";
 
 /**
+ * The site's Cloudflare Web Analytics token: public, it names the site the page views are counted
+ * for. Every page carries the one beacon (layouts/Base.astro); scripts/check-hosting.mjs fails the
+ * build when a built page has none or two.
+ */
+export const ANALYTICS_TOKEN = "c0ce43c21e824e34b3c43df7b74e7128";
+
+/**
  * The repository's root, one level above the site. Inside the build, where this file is bundled
  * elsewhere, astro.config.mjs passes it in (REPO_ROOT); run directly, it is found from this file.
  */

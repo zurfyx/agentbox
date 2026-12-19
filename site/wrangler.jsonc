@@ -1,0 +1,50 @@
+// agentbox.rovira.sh on Cloudflare Workers: the static build (dist/), served as Workers assets,
+// behind a small script (worker.js) that redirects plain HTTP to HTTPS.
+//
+// Workers Builds (the Cloudflare dashboard, Worker "agentbox", connected to zurfyx/agentbox, root
+// directory `site`) installs the site's locked packages (`npm ci`, wrangler among them, so
+// package-lock.json holds its version), then builds every push with
+//   npm run build
+// main runs
+//   npx wrangler deploy
+// and every other branch
+//   npx wrangler preview
+// The build reads the repository's README.md, docs/ and cli.json, so every push builds. Its build
+// variable NODE_VERSION is 24. Change those commands and settings together with this file. Nothing
+// else deploys, and no deploy secret is stored in GitHub.
+//
+// Before a pull request, run it with `npm run build && npx wrangler dev`, in site/.
+{
+  "name": "agentbox",
+  "main": "./worker.js",
+  "compatibility_date": "2026-12-01",
+  // The address production answers on: a Workers route in the rovira.sh zone, in this account.
+  // A route answers only for a proxied DNS record of its name, and answers before anything the
+  // record points at is reached. Not a custom domain: Cloudflare will not put one on a name that
+  // already has a record, so taking a name over would mean deleting its record first, and every
+  // resolver that asked in between would be told it does not exist. A record turned proxied in
+  // place switches at once. The host is astro.config.mjs's `site` (tests/site-hosting.test.mjs).
+  "routes": [{ "pattern": "agentbox.rovira.sh/*", "zone_name": "rovira.sh" }],
+  // Production answers on its route, and not on workers.dev. Each uploaded version, a branch's
+  // Preview among them, also has a preview address on workers.dev
+  // (https://<branch>-agentbox.rovira.workers.dev), which Cloudflare marks noindex.
+  "workers_dev": false,
+  "preview_urls": true,
+  // `wrangler dev` hands the script the route's address; over HTTPS, as production answers, so
+  // worker.js serves it rather than redirecting it.
+  "dev": { "upstream_protocol": "https" },
+  // What each Preview has of its own (`wrangler preview` needs the block): nothing, as the Worker
+  // has no bindings or variables.
+  "previews": {},
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    // The script sees every request first, so a page asked for over plain HTTP is redirected.
+    "run_worker_first": true,
+    // /docs/usage is docs/usage/index.html, served without a trailing slash (astro.config.mjs's
+    // trailingSlash: "never"), and /docs/usage/ redirects to it.
+    "html_handling": "drop-trailing-slash",
+    // An address the site does not have gets src/pages/404.astro, with a 404.
+    "not_found_handling": "404-page",
+  },
+}
