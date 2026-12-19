@@ -8,7 +8,6 @@ import { getRelease } from "../lib/get-release";
 import { REPOSITORY_URL } from "../lib/release";
 
 const release = await getRelease();
-const docs = `${REPOSITORY_URL}/blob/main/docs`;
 
 const steps = [
   {
@@ -198,7 +197,7 @@ const commands = [
           <code>codexd</code> also skip the agents’ own prompts. Treat repositories, hooks, and tool output as able to
           affect your Mac.
         </p>
-        <p><ArrowLink href={`${docs}/security.md`}>Read the security model</ArrowLink></p>
+        <p><ArrowLink href="/docs/security">Read the security model</ArrowLink></p>
       </div>
     </div>
   </section>
@@ -209,7 +208,7 @@ const commands = [
         <h2 id="commands-title">Commands</h2>
         <p>
           <code>setup</code> and <code>doctor</code> exist, but neither is a step you need before the first launch.
-          The <a href={`${docs}/usage.md`}>usage guide</a> covers everything else.
+          The <a href="/docs/usage">usage guide</a> covers everything else.
         </p>
       </header>
       <dl class="commands">
@@ -235,7 +234,7 @@ const commands = [
       </div>
       <p class="links">
         <ArrowLink href={REPOSITORY_URL}>Source on GitHub</ArrowLink>
-        <ArrowLink href={`${docs}/usage.md`}>Usage guide</ArrowLink>
+        <ArrowLink href="/docs/usage">Usage guide</ArrowLink>
         <ArrowLink href={`${REPOSITORY_URL}/releases`}>Releases</ArrowLink>
       </p>
     </div>

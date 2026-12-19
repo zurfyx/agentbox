@@ -1,0 +1,12 @@
+// /sitemap.xml: the landing page and every docs page, at the site's one address.
+import type { APIRoute } from "astro";
+import { SITE, docsNav } from "../repo-docs";
+
+export const GET: APIRoute = () => {
+  const links = ["/", ...docsNav().flatMap((group) => group.pages.map((page) => page.link))];
+  const urls = links.map((link) => `  <url><loc>${SITE}${link}</loc></url>`).join("\n");
+  return new Response(
+    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`,
+    { headers: { "Content-Type": "application/xml; charset=utf-8" } },
+  );
+};

@@ -36,7 +36,7 @@ test("README presents trusted install and direct first use", () => {
   const readme = read("README.md");
   const gettingStarted = readme.slice(
     readme.indexOf("## Install and run"),
-    readme.indexOf("## Learn more"),
+    readme.indexOf("## Documentation"),
   );
   const trust = gettingStarted.indexOf("brew trust zurfyx/tap");
   const install = gettingStarted.indexOf("brew install zurfyx/tap/agentbox");

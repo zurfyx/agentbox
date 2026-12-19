@@ -1,0 +1,216 @@
+/*
+ * The docs pages: the landing page's paper, ink and signal, with a sidebar from the README's
+ * Documentation section and the repository's Markdown as the article.
+ */
+
+@layer components {
+  .docs {
+    display: grid;
+    grid-template-columns: 15rem minmax(0, 1fr);
+    gap: clamp(var(--s-6), 5vw, var(--s-8));
+    padding-block: var(--s-6) var(--s-9);
+    border-top: 1px solid var(--rule);
+  }
+
+  .sidebar {
+    position: sticky;
+    top: var(--s-5);
+    align-self: start;
+    display: grid;
+    gap: var(--s-5);
+    font-size: 0.9375rem;
+  }
+
+  .sidebar h2 {
+    margin-bottom: var(--s-2);
+    color: var(--ink-3);
+    font-size: 0.75rem;
+    font-weight: 700;
+    font-stretch: 100%;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .sidebar ul {
+    display: grid;
+    gap: var(--s-1);
+    padding: 0;
+    list-style: none;
+  }
+
+  .sidebar a {
+    display: block;
+    padding: var(--s-1) var(--s-3);
+    margin-inline-start: calc(-1 * var(--s-3));
+    border-radius: var(--radius);
+    color: var(--ink-2);
+    text-decoration: none;
+  }
+
+  .sidebar a:hover {
+    color: var(--ink);
+    background: var(--wash);
+  }
+
+  .sidebar a[aria-current="page"] {
+    color: var(--ink);
+    background: var(--signal-wash);
+    box-shadow: inset 3px 0 0 var(--signal);
+    font-weight: 620;
+  }
+
+  .eyebrow {
+    margin-bottom: var(--s-3);
+    color: var(--signal-ink);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .prose {
+    max-width: var(--measure);
+  }
+
+  .prose > * + * {
+    margin-top: var(--s-4);
+  }
+
+  .prose h1 {
+    font-size: clamp(2.25rem, 1.4rem + 3vw, 3.25rem);
+    margin-bottom: var(--s-5);
+  }
+
+  .prose h2 {
+    margin-top: var(--s-8);
+    padding-top: var(--s-5);
+    border-top: 1px solid var(--rule);
+    font-size: clamp(1.5rem, 1.1rem + 1.4vw, 2rem);
+  }
+
+  .prose h3 {
+    margin-top: var(--s-6);
+    font-size: 1.25rem;
+  }
+
+  .prose ul,
+  .prose ol {
+    padding-inline-start: var(--s-5);
+  }
+
+  .prose li + li {
+    margin-top: var(--s-2);
+  }
+
+  .prose pre {
+    padding: var(--s-4) var(--s-5);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-lg);
+    overflow-x: auto;
+    line-height: 1.55;
+  }
+
+  /* Shiki writes both themes; the page's scheme picks one. */
+  @media (prefers-color-scheme: dark) {
+    .prose .astro-code,
+    .prose .astro-code span {
+      color: var(--shiki-dark) !important;
+      background-color: var(--shiki-dark-bg) !important;
+    }
+  }
+
+  .prose table {
+    display: block;
+    width: max-content;
+    max-width: 100%;
+    overflow-x: auto;
+    font-size: 0.9375rem;
+  }
+
+  .prose th,
+  .prose td {
+    padding: var(--s-2) var(--s-3);
+    border-bottom: 1px solid var(--rule);
+    text-align: start;
+    vertical-align: top;
+  }
+
+  /* A command or flag in a table's first column reads as one word. */
+  .prose td:first-child code {
+    white-space: nowrap;
+  }
+
+  .prose th {
+    color: var(--ink-3);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    border-bottom-color: var(--rule-strong);
+  }
+
+  .prose blockquote {
+    padding-inline-start: var(--s-4);
+    border-inline-start: 3px solid var(--signal);
+    color: var(--ink-2);
+  }
+
+  .prose :is(h2, h3, h4)[id] {
+    scroll-margin-top: var(--s-6);
+  }
+
+  .pager {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--s-4);
+    max-width: var(--measure);
+    margin-top: var(--s-8);
+  }
+
+  .pager a {
+    display: grid;
+    gap: var(--s-1);
+    padding: var(--s-4);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-lg);
+    text-decoration: none;
+  }
+
+  .pager a:hover {
+    border-color: var(--signal);
+  }
+
+  .pager .next {
+    grid-column: 2;
+    text-align: end;
+  }
+
+  .pager small {
+    color: var(--ink-3);
+    font-size: 0.8125rem;
+  }
+
+  .pager span {
+    font-weight: 650;
+  }
+
+  .source {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-5);
+    margin-top: var(--s-6);
+    color: var(--ink-3);
+    font-size: 0.875rem;
+  }
+
+  @media (max-width: 52rem) {
+    .docs {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .sidebar {
+      position: static;
+      grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+      padding-bottom: var(--s-5);
+      border-bottom: 1px solid var(--rule);
+    }
+  }
+}

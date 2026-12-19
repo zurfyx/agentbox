@@ -30,6 +30,10 @@ after.
   never edited by hand (`changing-the-cli`).
 - `docs/security.md` is the one home of what a session can and cannot reach.
 - `docs/development.md` and `docs/release.md` are for people changing Agentbox.
+- Every page is also published at agentbox.rovira.sh/docs. The README's
+  "Documentation" section is its sidebar: a new page in `docs/` needs a row
+  there, or the site build fails. Link pages to each other with relative links
+  (`security.md#credentials`); the site turns them into its own addresses.
 
 ## Sentences
 

@@ -1,12 +1,28 @@
+import { fileURLToPath } from "node:url";
+import { unified } from "@astrojs/markdown-remark";
 import { defineConfig, fontProviders } from "astro/config";
-
-// Vercel exposes the production domain to every build, including previews, so
-// canonical and Open Graph URLs always point at the public site.
-const productionHost = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+import { SITE } from "./src/repo-docs.ts";
+import { rewriteRepoLinks } from "./src/rewrite-links.ts";
 
 export default defineConfig({
-  site: productionHost ? `https://${productionHost}` : "http://localhost:4321",
+  // The site's one address (src/repo-docs.ts): canonical links, the sitemap and llms.txt name it.
+  site: SITE,
   trailingSlash: "never",
+  // /docs/usage is docs/usage/index.html, linked without a trailing slash.
+  build: { format: "directory" },
+  markdown: {
+    // Code in GitHub's colours, light or dark with the page (docs.css switches them).
+    shikiConfig: { themes: { light: "github-light", dark: "github-dark" }, defaultColor: "light" },
+    // The repository's Markdown, rendered as GitHub renders it: tables, no curled quotes, and
+    // links between pages made into site addresses (src/rewrite-links.ts).
+    processor: unified({ gfm: true, smartypants: false, rehypePlugins: [rewriteRepoLinks] }),
+  },
+  // The repository's root, for src/repo-docs.ts once it is bundled elsewhere.
+  vite: {
+    define: {
+      "import.meta.env.REPO_ROOT": JSON.stringify(fileURLToPath(new URL("../", import.meta.url))),
+    },
+  },
   fonts: [
     {
       provider: fontProviders.local(),
