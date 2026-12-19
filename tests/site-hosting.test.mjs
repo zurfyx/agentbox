@@ -60,8 +60,9 @@ test("every request reaches the script first, which sends plain HTTP to HTTPS", 
   const page = await worker.fetch(new Request(`https://${host}/docs/usage?x=1`), env);
   assert.equal(await page.text(), "page");
   assert.deepEqual(served, [`https://${host}/docs/usage?x=1`]);
-  // The zone injects its own analytics beacon into a page unless it is marked no-transform.
-  assert.equal(page.headers.get("cache-control"), "public, max-age=0, no-transform");
+  // A page is the build's answer as it is: nothing marks it no-transform, which would stop
+  // Cloudflare compressing it.
+  assert.equal(page.headers.get("cache-control"), "public, max-age=0");
 
   const image = await worker.fetch(new Request(`https://${host}/og.png`), env);
   assert.equal(image.headers.get("cache-control"), "public, max-age=0");
@@ -77,6 +78,8 @@ test("pages are served as the build writes them, without a trailing slash", () =
 
 test("every answer carries the site's security headers", () => {
   const headers = read("site/public/_headers");
+  // A page marked no-transform would not be compressed (site/README.md, "Hosting").
+  assert.doesNotMatch(headers, /no-transform/i);
   const all = headers.split(/^\/_astro\/\*$/m)[0];
   // The lines under `/*`, up to the next blank line: the headers every path gets.
   const every = /^\/\*\n((?: {2}.*\n?)*)/m.exec(all)?.[1].split("\n").map((line) => line.trim()) ?? [];

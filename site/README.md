@@ -24,9 +24,11 @@ beacon or carries two.
 
 Every page carries Cloudflare Web Analytics' beacon (`src/layouts/Base.astro`,
 with the token in `src/repo-docs.ts`): page views and Core Web Vitals, with no
-cookies. It is the only one: the rovira.sh zone injects its own beacon into
-the pages it serves, and `worker.js` marks every page `no-transform`, which
-keeps it out.
+cookies. It is the only one: the rovira.sh zone's Web Analytics is set to JS
+Snippet installation, so Cloudflare injects nothing, and each site in the zone
+carries its own beacon. The build can't see the zone, so
+`.github/workflows/live-site.yml` checks the served pages every day and after
+every push to `main`: one beacon, and HTML compressed.
 
 ## Release data
 
