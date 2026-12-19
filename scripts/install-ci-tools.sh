@@ -67,8 +67,13 @@ fetch() {
   file=$1 want=$2
   shift 2
   for url in "$@"; do
-    if curl --fail --silent --show-error --location --retry 3 --connect-timeout 20 \
-      --max-time 300 --output "$file" "$url"; then
+    # A try that stalls, under 1 KB/s for 30 s, is dropped. A failed or stalled try is retried,
+    # whatever the error (a redirector's next try can reach another mirror), but only within
+    # the source's first two minutes; a try that keeps moving gets ten. CI's step timeout, not
+    # these numbers, bounds the whole step.
+    if curl --fail --silent --show-error --location --connect-timeout 20 \
+      --speed-limit 1024 --speed-time 30 --max-time 600 \
+      --retry 3 --retry-all-errors --retry-max-time 120 --output "$file" "$url"; then
       actual=$(sha256 "$file")
       [ "$actual" = "$want" ] && return 0
       printf 'install-ci-tools: %s has SHA-256 %s, not the pinned %s\n' "$url" "$actual" "$want" >&2
@@ -92,8 +97,10 @@ install_shellcheck() {
 
 install_bash() {
   name=bash-$BASH_VERSION_PINNED.tar.gz
-  fetch "$work/$name" "$BASH_SHA256" "https://ftpmirror.gnu.org/bash/$name" \
-    "https://ftp.gnu.org/gnu/bash/$name"
+  # GNU's own server first: the mirror redirector sends each request to a mirror it picks, and
+  # one it picked hung. The redirector is the fallback when GNU's server is down.
+  fetch "$work/$name" "$BASH_SHA256" "https://ftp.gnu.org/gnu/bash/$name" \
+    "https://ftpmirror.gnu.org/bash/$name"
   tar -xzf "$work/$name" -C "$work"
   # One make job: Bash's generated headers have raced under -j before. The build's output is
   # kept to show only if it fails: its compiler warnings are noise.
