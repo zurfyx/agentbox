@@ -1,0 +1,7 @@
+# docs-voice: no em dashes.
+extends: existence
+message: 'No em dashes. Use a full stop, a comma or a colon.'
+level: error
+nonword: true
+tokens:
+  - '—'

@@ -1,0 +1,8 @@
+# docs-voice: a table cell is a phrase, not a paragraph. Over 25 words, the table is the wrong
+# form: use a list or a section.
+extends: occurrence
+message: 'This table cell is over 25 words. A cell is a phrase: use a list or a section for more.'
+scope: table.cell
+level: error
+max: 25
+token: '[^\s]+'

@@ -1,0 +1,105 @@
+{
+  "$comment": "The one home of Agentbox's command grammar. scripts/cli-reference.mjs writes docs/commands.md and the grammar lines of `agentbox --help` from it. The completions are hand-written: tests/cli-contract.test.mjs holds them, the launcher and every documented command to this file. `summary` is the completion text; `details` is the reference page's. A flag several commands share has one summary.",
+  "selectors": [
+    {
+      "name": "claude",
+      "summary": "run Claude Code",
+      "details": "Claude Code. It is the default when no selector is given."
+    },
+    {
+      "name": "clauded",
+      "summary": "run Claude Code without permission prompts",
+      "details": "Claude Code with `--dangerously-skip-permissions` added before your arguments."
+    },
+    {
+      "name": "codex",
+      "summary": "run Codex",
+      "details": "Codex with its own approval prompts."
+    },
+    {
+      "name": "codexd",
+      "summary": "run Codex without approval prompts or its sandbox",
+      "details": "Codex with `--dangerously-bypass-approvals-and-sandbox` added before your arguments."
+    }
+  ],
+  "separator": {
+    "name": "--",
+    "summary": "pass all following arguments to Claude",
+    "details": "Ends Agentbox's own arguments. Everything after it goes to the agent unchanged, so `agentbox -- setup` sends `setup` to Claude."
+  },
+  "options": [
+    {
+      "name": "--workspace-only",
+      "summary": "limit host filesystem access to the current workspace",
+      "details": "Mount only the current Git worktree, or the current directory outside Git, instead of the broad host paths. See [Workspace-only access](usage.md#workspace-only-access)."
+    },
+    {
+      "name": "--no-update",
+      "summary": "skip lazy installed-release reconciliation",
+      "details": "Launch the release already selected, without preparing the installed one."
+    }
+  ],
+  "commands": [
+    {
+      "name": "setup",
+      "summary": "prepare the installed pinned release",
+      "details": "Prepare, verify, smoke-test in isolation and select both agents for the installed release, unless a manual rollback hold is active.",
+      "flags": [
+        {
+          "name": "--reset-selector",
+          "summary": "replace invalid or held selection with the installed release",
+          "details": "After full validation, replace an invalid or held selection with the installed release, and discard its previous-selection history."
+        }
+      ]
+    },
+    {
+      "name": "update",
+      "summary": "update the Agentbox Homebrew package",
+      "details": "Upgrade the Homebrew package, then prepare its pinned release. A source checkout prints how to update it instead.",
+      "flags": []
+    },
+    {
+      "name": "rollback",
+      "summary": "select the immediately previous managed release",
+      "details": "Verify and select the immediately previous managed release. Vendor-owned state is not reverted, which the required flag acknowledges.",
+      "flags": [
+        {
+          "name": "--accept-vendor-state-risk",
+          "required": true,
+          "summary": "acknowledge that vendor state is not rolled back",
+          "details": "Required. Acknowledges that Claude's and Codex's own state is not rolled back."
+        }
+      ]
+    },
+    {
+      "name": "doctor",
+      "summary": "check installation and managed-state integrity",
+      "details": "Read-only integrity and engine diagnosis. It never runs vendor code, pulls, repairs or creates a container.",
+      "flags": [
+        {
+          "name": "--json",
+          "summary": "emit stable JSON",
+          "details": "Print the diagnosis as stable JSON."
+        }
+      ]
+    },
+    {
+      "name": "info",
+      "summary": "show installed and active release information",
+      "details": "Show the installed target and the active and previous selection, without creating state or contacting Docker or the network. An unrendered checkout reports `uninstalled`.",
+      "flags": [
+        {
+          "name": "--json",
+          "summary": "emit stable JSON",
+          "details": "Print the information as stable JSON."
+        }
+      ]
+    }
+  ],
+  "meta": [
+    { "name": "help", "summary": "show Agentbox help" },
+    { "name": "-h", "summary": "show Agentbox help" },
+    { "name": "--help", "summary": "show Agentbox help" },
+    { "name": "--version", "summary": "show the Agentbox version" }
+  ]
+}

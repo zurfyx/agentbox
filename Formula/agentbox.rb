@@ -23,6 +23,7 @@ class Agentbox < Formula
 
     pkgshare.install "README.md", "LICENSE", "THIRD_PARTY_NOTICES.md"
     (pkgshare/"docs").install(
+      "docs/commands.md",
       "docs/development.md",
       "docs/release.md",
       "docs/security.md",

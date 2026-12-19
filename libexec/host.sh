@@ -187,8 +187,12 @@ runtime_root() {
 usage() {
   cat << 'EOF'
 usage: agentbox [--workspace-only] [--no-update] [claude|clauded|codex|codexd] [--] [ARG ...]
-       agentbox setup [--reset-selector] | update | rollback --accept-vendor-state-risk
-       agentbox doctor [--json] | info [--json]
+       agentbox setup [--reset-selector]
+       agentbox update
+       agentbox rollback --accept-vendor-state-risk
+       agentbox doctor [--json]
+       agentbox info [--json]
+       agentbox help | -h | --help | --version
 
 Claude is the default. `clauded` disables Claude permission prompts; `codexd`
 runs Codex in its approvals/sandbox bypass mode. Plain `codex` keeps Codex's

@@ -1,0 +1,12 @@
+# docs-voice: bold only where a term is defined, never as a lead-in on a list item. A lead-in is
+# bold that ends in sentence punctuation ("**No lost writes.** Every…", "**Reader:** …"); a term
+# defined at the start of an item ("**replica** is the client's copy") is left alone.
+# Checked on the raw Markdown, since the rule is about the markup: it therefore also sees fenced
+# code, and a quoted example is wrapped in `<!-- vale Agentbox.BoldLeadIn = NO -->` … `= YES -->`.
+extends: existence
+message: 'A list item opens with a bold lead-in. Say it as a sentence; bold is for the one place a term is defined.'
+level: error
+scope: raw
+nonword: true
+tokens:
+  - '(?m)^[ \t]*(?:[-*+]|\d+\.)[ \t]+\*\*[^*\n]+(?:[.:!?]\*\*|\*\*[.:])'

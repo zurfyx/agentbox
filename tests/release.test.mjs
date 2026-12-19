@@ -552,6 +552,7 @@ with open(output, "wb") as raw:
     rendered.names.filter((name) => name === docsRoot || name.startsWith(`${docsRoot}/`)),
     [
       docsRoot,
+      `${docsRoot}/commands.md`,
       `${docsRoot}/development.md`,
       `${docsRoot}/release.md`,
       `${docsRoot}/security.md`,

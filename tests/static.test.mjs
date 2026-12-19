@@ -6,6 +6,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
   statSync,
   symlinkSync,
   writeFileSync,
@@ -148,12 +149,13 @@ test("reviewed runtime instruction hashes match every build input", () => {
 });
 
 test("local Markdown links resolve and detailed docs are packaged", () => {
+  // Every page in docs/ ships, so a new page is packaged or this fails.
   const markdown = [
     "README.md",
-    "docs/development.md",
-    "docs/release.md",
-    "docs/security.md",
-    "docs/usage.md",
+    ...readdirSync(resolve(ROOT, "docs"))
+      .filter((name) => name.endsWith(".md"))
+      .sort()
+      .map((name) => `docs/${name}`),
   ];
   for (const path of markdown) {
     const source = read(path);
@@ -558,17 +560,14 @@ test("completions are static data and preserve the global-prefix boundary", asyn
           .map((entry) => entry.split("\t", 1)[0]);
       };
 
+      // Fish offers options only once the word starts with "-", and the other words always.
       const afterGlobal = fishComplete("agentbox --workspace-only ");
-      for (const expected of [
-        "--no-update",
-        "claude",
-        "codex",
-        "help",
-        "-h",
-        "--help",
-        "--version",
-      ]) {
+      for (const expected of ["claude", "codex", "help"]) {
         assert.ok(afterGlobal.includes(expected), expected);
+      }
+      const optionsAfterGlobal = fishComplete("agentbox --workspace-only -");
+      for (const expected of ["--no-update", "-h", "--help", "--version"]) {
+        assert.ok(optionsAfterGlobal.includes(expected), expected);
       }
       assert.ok(fishComplete("agentbox setup --").includes("--reset-selector"));
       assert.ok(fishComplete("agentbox doctor --").includes("--json"));

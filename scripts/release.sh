@@ -120,6 +120,7 @@ jq -e '
 
 packaged_docs=(
   docs/usage.md
+  docs/commands.md
   docs/security.md
   docs/development.md
   docs/release.md
