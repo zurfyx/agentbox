@@ -4,6 +4,7 @@ import {
   cpSync,
   mkdirSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { resolve } from "node:path";
@@ -574,6 +575,80 @@ with open(output, "wb") as raw:
   assert.equal(JSON.parse(readFileSync(resolve(tree, "release-inputs.json"))).agentbox_version, "0.0.0");
 });
 
+test("renderer packages the command reference for every commit since it was added", (t) => {
+  const dir = tempDir(t);
+  const tree = resolve(dir, "tree");
+  const reference = resolve(tree, "docs/commands.md");
+  const formula = resolve(tree, "Formula/agentbox.rb");
+  const currentFormula = readFileSync(resolve(ROOT, "Formula/agentbox.rb"), "utf8");
+  const oldFormula = currentFormula.replace(/^ +"docs\/commands\.md",\n/m, "");
+  assert.notEqual(oldFormula, currentFormula);
+  cpSync(ROOT, tree, {
+    recursive: true,
+    filter: (source) =>
+      ![".git", ".audit", "dist", "node_modules"].includes(source.split("/").at(-1)),
+  });
+  // The host's tar is not GNU tar on macOS: drop the six determinism options.
+  const fakeBin = resolve(dir, "bin");
+  mkdirSync(fakeBin);
+  writeExecutable(
+    resolve(fakeBin, "tar"),
+    `#!/bin/sh
+if [ "$1" = --version ]; then echo 'tar (GNU tar) test shim'; exit 0; fi
+shift 6
+exec /usr/bin/tar "$@"
+`,
+  );
+  const git = (...args) => {
+    const result = run("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args], {
+      cwd: tree,
+    });
+    expectExit(result, 0, `git ${args[0]}`);
+    return result.stdout.trim();
+  };
+  const render = (output) => {
+    git("add", "-A");
+    git("commit", "-qm", output);
+    const digest = (digit) => `sha256:${digit.repeat(64)}`;
+    const result = run(
+      "bash",
+      [
+        resolve(ROOT, "scripts/release.sh"),
+        ...["--source-root", tree, "--version", "1.2.3"],
+        ...["--source-commit", git("rev-parse", "HEAD")],
+        ...["--index-digest", digest("1"), "--amd64-digest", digest("2")],
+        ...["--arm64-digest", digest("3"), "--output-dir", resolve(dir, output)],
+      ],
+      { env: { PATH: `${fakeBin}:${process.env.PATH}` } },
+    );
+    return result;
+  };
+  const packagedDocs = (output) => {
+    const listing = run("tar", ["-tzf", resolve(dir, output, "agentbox-1.2.3.tar.gz")]);
+    expectExit(listing, 0, "archive listing");
+    return [...listing.stdout.matchAll(/^agentbox-1\.2\.3\/(docs\/.+)$/gm)].map((match) => match[1]).sort();
+  };
+  const formulaDocs = (text) => [...text.matchAll(/^ +"(docs\/[^"]+)",$/gm)].map((match) => match[1]);
+
+  git("init", "-q");
+  rmSync(reference);
+  writeFileSync(formula, oldFormula);
+  expectExit(render("before"), 0, "render a commit older than the reference");
+  assert.deepEqual(packagedDocs("before"), formulaDocs(oldFormula));
+
+  cpSync(resolve(ROOT, "docs/commands.md"), reference);
+  writeFileSync(formula, currentFormula);
+  expectExit(render("with"), 0, "render a commit with the reference");
+  assert.deepEqual(packagedDocs("with"), formulaDocs(currentFormula));
+  assert.ok(packagedDocs("with").includes("docs/commands.md"));
+
+  rmSync(reference);
+  writeFileSync(formula, oldFormula);
+  const lost = render("lost");
+  assert.notEqual(lost.status, 0, "a later commit must not ship without the reference");
+  assert.match(lost.stderr, /required source file is missing: docs\/commands\.md/);
+});
+
 test("trusted renderer rejects every Docker and formula sentinel deviation", async (t) => {
   const cases = [
     {
@@ -985,6 +1060,165 @@ test("workflow revalidates canonical draft assets at every registry mutation bou
     [...assets, { id: 4, name: "c", digest: `sha256:${"4".repeat(64)}` }],
   ]) {
     assert.notEqual(canonical(assets), canonical(changed));
+  }
+});
+
+/** The script of one release.yml step, as the runner gets it. */
+function releaseStep(name) {
+  const workflow = readFileSync(resolve(ROOT, ".github/workflows/release.yml"), "utf8");
+  const step = workflow.split(`      - name: ${name}\n`)[1]?.split(/^ {0,6}\S/m)[0];
+  assert.ok(step, `release.yml must have the step ${name}`);
+  return step.split("        run: |\n")[1].replace(/^ {10}/gm, "");
+}
+
+// `gh pr list` for a tap proposal the App opened; only the owner's id and name are left out.
+const APP_TAP_PR = {
+  author: { is_bot: true, login: "app/zurfyx-brew" },
+  baseRefName: "main",
+  headRefName: "release/agentbox-v0.1.56",
+  headRefOid: "7c83bc64b7eb568bcec8cf6f468e22584e77b355",
+  headRepositoryOwner: { login: "zurfyx" },
+  isCrossRepository: false,
+  number: 95,
+};
+
+test("workflow rebuilds its own open tap proposal on tap main, and no one else's", async (t) => {
+  const script = releaseStep("Open exact Homebrew formula proposal");
+  const branch = APP_TAP_PR.headRefName;
+  for (const [name, change, accepted] of [
+    ["the App's proposal", {}, true],
+    ["a person's proposal", { author: { is_bot: false, login: "zurfyx-brew" } }, false],
+    ["another App's proposal", { author: { is_bot: true, login: "app/other" } }, false],
+    ["a fork's proposal", { isCrossRepository: true, headRepositoryOwner: { login: "other" } }, false],
+    ["a proposal for another base", { baseRefName: "next" }, false],
+  ]) {
+    await t.test(name, (t) => {
+      const dir = tempDir(t);
+      const tap = resolve(dir, "tap");
+      const environment = { GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
+      const git = (...args) => {
+        const result = run("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args], {
+          cwd: tap,
+          env: environment,
+        });
+        expectExit(result, 0, `git ${args[0]}`);
+        return result.stdout.trim();
+      };
+      mkdirSync(resolve(tap, "Formula"), { recursive: true });
+      git("init", "-q", "-b", "main");
+      writeFileSync(resolve(tap, "Formula/agentbox.rb"), "old\n");
+      git("add", ".");
+      git("commit", "-qm", "base");
+      git("init", "-q", "--bare", resolve(dir, "origin.git"));
+      git("remote", "add", "origin", resolve(dir, "origin.git"));
+      git("commit", "-q", "--allow-empty", "-m", "agentbox 0.1.56");
+      const proposal = git("rev-parse", "HEAD");
+      git("push", "-q", "origin", `HEAD:refs/heads/${branch}`);
+      git("reset", "-q", "--hard", "HEAD~1");
+      git("commit", "-q", "--allow-empty", "-m", "tap main moved on");
+      git("push", "-q", "origin", "main");
+
+      mkdirSync(resolve(dir, "dist"));
+      cpSync(resolve(ROOT, "Formula/agentbox.rb"), resolve(dir, "dist/source-agentbox.rb"));
+      writeFileSync(
+        resolve(dir, "dist/agentbox-0.1.56.tar.gz.sha256"),
+        `${"6".repeat(64)}  agentbox-0.1.56.tar.gz\n`,
+      );
+      writeFileSync(
+        resolve(dir, "prs.json"),
+        JSON.stringify([{ ...APP_TAP_PR, headRefOid: proposal, ...change }]),
+      );
+      mkdirSync(resolve(dir, "bin"));
+      writeExecutable(
+        resolve(dir, "bin/gh"),
+        `#!/bin/sh
+case "$1 $2" in
+  "pr list") cat '${resolve(dir, "prs.json")}' ;;
+  "pr edit") ;;
+  *) echo "unexpected gh $*" >&2; exit 1 ;;
+esac
+`,
+      );
+      const output = resolve(dir, "output");
+      writeFileSync(output, "");
+      const result = run("bash", ["-e", "-c", script], {
+        cwd: tap,
+        env: {
+          ...environment,
+          APP_SLUG: "zurfyx-brew",
+          GITHUB_OUTPUT: output,
+          GITHUB_REPOSITORY: "zurfyx/agentbox",
+          GITHUB_REPOSITORY_OWNER: "zurfyx",
+          PATH: `${resolve(dir, "bin")}:${process.env.PATH}`,
+          VERSION: "0.1.56",
+        },
+      });
+      const pushed = git("ls-remote", "origin", `refs/heads/${branch}`).split("\t")[0];
+      if (!accepted) {
+        assert.notEqual(result.status, 0);
+        assert.match(result.stderr, /refusing to update a tap PR not owned by the configured App/);
+        assert.equal(pushed, proposal, "a refused proposal must stay as it is");
+        return;
+      }
+      expectExit(result, 0, "proposal step");
+      assert.equal(readFileSync(output, "utf8"), "present=true\nnumber=95\n");
+      assert.equal(git("rev-parse", `${pushed}^`), git("rev-parse", "main"), "no longer behind tap main");
+      assert.equal(
+        git("show", "-s", "--format=%an <%ae>", pushed),
+        "zurfyx-brew[bot] <zurfyx-brew[bot]@users.noreply.github.com>",
+      );
+      assert.match(git("show", `${pushed}:Formula/agentbox.rb`), /^ {2}version "0\.1\.56"$/m);
+    });
+  }
+});
+
+test("workflow retries a tap merge GitHub refuses just after the check succeeds", async (t) => {
+  const script = releaseStep("Gate tap auto-merge on its aggregate CI");
+  for (const [refusals, merges] of [
+    [0, true],
+    [2, true],
+    [99, false],
+  ]) {
+    await t.test(`${refusals} refusals`, (t) => {
+      const dir = tempDir(t);
+      const calls = resolve(dir, "merges");
+      writeFileSync(calls, "");
+      writeExecutable(resolve(dir, "sleep"), "#!/bin/sh\n");
+      writeExecutable(
+        resolve(dir, "gh"),
+        `#!/bin/sh
+case "$1 $2" in
+  "api repos/zurfyx/homebrew-tap/branches/main") echo true ;;
+  "api repos/zurfyx/homebrew-tap/commits/${APP_TAP_PR.headRefOid}/check-runs?per_page=100")
+    echo '{"check_runs":[{"name":"required","app":{"slug":"github-actions"},"conclusion":"success"}]}' ;;
+  "pr view") echo ${APP_TAP_PR.headRefOid} ;;
+  "pr merge")
+    echo "$*" >> '${calls}'
+    if [ "$(wc -l < '${calls}')" -le ${refusals} ]; then
+      echo 'X Pull request zurfyx/homebrew-tap#95 is not mergeable: the base branch policy prohibits the merge.' >&2
+      exit 1
+    fi ;;
+  *) echo "unexpected gh $*" >&2; exit 1 ;;
+esac
+`,
+      );
+      const result = run("bash", ["-e", "-c", script], {
+        env: {
+          GITHUB_REPOSITORY_OWNER: "zurfyx",
+          PATH: `${dir}:${process.env.PATH}`,
+          TAP_PR: "95",
+        },
+      });
+      const attempts = readFileSync(calls, "utf8").trim().split("\n");
+      assert.ok(attempts.every((call) => call.endsWith(`--match-head-commit ${APP_TAP_PR.headRefOid}`)));
+      if (merges) {
+        expectExit(result, 0, "merge step");
+        assert.equal(attempts.length, refusals + 1);
+      } else {
+        assert.notEqual(result.status, 0, "a merge that stays refused must fail the job");
+        assert.ok(attempts.length > 1);
+      }
+    });
   }
 });
 
