@@ -120,11 +120,16 @@ jq -e '
 
 packaged_docs=(
   docs/usage.md
-  docs/commands.md
   docs/security.md
   docs/development.md
   docs/release.md
 )
+# Commits are released oldest first with this newer script, so a commit from before the command
+# reference existed ships without it: only when Git shows that its history never had the file.
+if ! reference_history=$(git -C "$source_root" log --full-history -1 --format=%H HEAD -- docs/commands.md 2> /dev/null) ||
+  [[ -n $reference_history ]]; then
+  packaged_docs+=(docs/commands.md)
+fi
 required_files=(
   VERSION
   Dockerfile
