@@ -53,12 +53,14 @@ const ogImage = new URL("/og.png", Astro.site);
         document.documentElement.dataset.motion = "ok";
       }
     </script>
-    <!-- Cloudflare Web Analytics: page views and Core Web Vitals, no cookies (repo-docs.ts). -->
+    <!-- Cloudflare Web Analytics: page views and Core Web Vitals, no cookies (repo-docs.ts).
+         `spa: false`: a click on a # link is not one more page view. Remove it if the site
+         starts changing pages without loading them. -->
     <script
       is:inline
       type="module"
       src="https://static.cloudflareinsights.com/beacon.min.js"
-      data-cf-beacon={JSON.stringify({ token: ANALYTICS_TOKEN })}></script>
+      data-cf-beacon={JSON.stringify({ token: ANALYTICS_TOKEN, spa: false })}></script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
