@@ -20,7 +20,7 @@ slashes, with `src/pages/404.astro` for an address the site does not have.
 `public/_headers` holds the headers every answer carries.
 `tests/site-hosting.test.mjs` holds both to the site's own settings, and
 `scripts/check-hosting.mjs` fails the build when a page lacks the analytics
-beacon or carries two.
+beacon, carries two, or has one without `spa: false`.
 
 Every page carries Cloudflare Web Analytics' beacon (`src/layouts/Base.astro`,
 with the token in `src/repo-docs.ts`): page views and Core Web Vitals, with no

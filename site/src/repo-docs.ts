@@ -17,7 +17,7 @@ export const SITE = "https://agentbox.rovira.sh";
 /**
  * The site's Cloudflare Web Analytics token: public, it names the site the page views are counted
  * for. Every page carries the one beacon (layouts/Base.astro); scripts/check-hosting.mjs fails the
- * build when a built page has none or two.
+ * build when a built page has none or two, or one without `spa: false`.
  */
 export const ANALYTICS_TOKEN = "c0ce43c21e824e34b3c43df7b74e7128";
 

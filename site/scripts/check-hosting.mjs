@@ -1,7 +1,7 @@
 // Fails the build when what is served would differ from what the site promises. Run after
 // `astro build`, beside check-links.mjs:
-// - every built page carries the one Cloudflare Web Analytics beacon, with the site's token, so
-//   no page goes uncounted and none is counted twice;
+// - every built page carries the one Cloudflare Web Analytics beacon, with the site's token and
+//   `spa: false`, so no page goes uncounted and none is counted twice;
 // - the 404 page that wrangler.jsonc's not_found_handling serves exists, and is kept out of search;
 // - the headers file Workers assets reads is in the build.
 import { existsSync, readFileSync, readdirSync } from "node:fs";
@@ -9,16 +9,16 @@ import { join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ANALYTICS_TOKEN } from "../src/repo-docs.ts";
 
-/** The token in a beacon's data-cf-beacon attribute, as the HTML encodes it; undefined if unreadable. */
-function tokenOf(attribute) {
+/** The settings in a beacon's data-cf-beacon attribute, as the HTML encodes it; empty if unreadable. */
+function settingsOf(attribute) {
   const text = attribute
     .replace(/&quot;|&#34;|&#x22;/gi, '"')
     .replace(/&#39;|&#x27;|&apos;/gi, "'")
     .replace(/&amp;/g, "&");
   try {
-    return JSON.parse(text).token;
+    return JSON.parse(text);
   } catch {
-    return undefined;
+    return {};
   }
 }
 
@@ -33,10 +33,12 @@ for (const page of pages) {
   // The script tags that load the beacon, not a page's words about it.
   const scripts = [...html.matchAll(/<script\b[^>]*\bsrc="https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js"[^>]*>/g)];
   const beacons = scripts.length;
-  const tokens = scripts.map(([tag]) => tokenOf(/\bdata-cf-beacon="([^"]*)"/.exec(tag)?.[1] ?? ""));
+  const settings = scripts.map(([tag]) => settingsOf(/\bdata-cf-beacon="([^"]*)"/.exec(tag)?.[1] ?? ""));
   if (beacons !== 1) problems.push(`${page}: ${beacons} analytics beacons, not 1 (layouts/Base.astro)`);
-  else if (tokens.length !== 1 || tokens[0] !== ANALYTICS_TOKEN)
+  else if (settings[0].token !== ANALYTICS_TOKEN)
     problems.push(`${page}: the beacon's token is not ANALYTICS_TOKEN (src/repo-docs.ts)`);
+  else if (settings[0].spa !== false)
+    problems.push(`${page}: the beacon counts a click on a # link as a page (layouts/Base.astro's spa)`);
 }
 if (!pages.includes("404.html")) problems.push("404.html is not built (src/pages/404.astro)");
 else if (!readFileSync(join(out, "404.html"), "utf8").includes('<meta name="robots" content="noindex">'))
