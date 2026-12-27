@@ -98,3 +98,7 @@ test("every answer carries the site's security headers", () => {
 test("no other host's config is left in the repository", () => {
   for (const path of ["vercel.json", "site/vercel.json"]) assert.ok(!existsSync(resolve(ROOT, path)), path);
 });
+
+test("the footer names the author, and links the author's site", () => {
+  assert.match(read("site/src/layouts/Base.astro"), /© 2026 <a href="https:\/\/rovira\.sh">Gerard Rovira<\/a> · /);
+});
