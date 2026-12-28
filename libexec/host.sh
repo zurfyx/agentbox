@@ -252,16 +252,24 @@ run_state() {
   if [[ $TEST_MODE == 1 ]]; then
     if [[ $DEV_MODE == 1 ]]; then
       env -i PATH=/usr/bin:/bin HOME=/var/empty LC_ALL=C AGENTBOX_TEST_MODE=1 \
-        AGENTBOX_TEST_DOWNLOAD_DIR="${AGENTBOX_TEST_DOWNLOAD_DIR:-}" "$python" -I "$STATE_HELPER" --expected-version "$AGENTBOX_VERSION" --development "$@"
+        AGENTBOX_TEST_DOWNLOAD_DIR="${AGENTBOX_TEST_DOWNLOAD_DIR:-}" \
+        AGENTBOX_TEST_DOCKER_SOCKETS="${AGENTBOX_TEST_DOCKER_SOCKETS:-}" "$python" -I "$STATE_HELPER" --expected-version "$AGENTBOX_VERSION" --development "$@"
     else
       env -i PATH=/usr/bin:/bin HOME=/var/empty LC_ALL=C AGENTBOX_TEST_MODE=1 \
-        AGENTBOX_TEST_DOWNLOAD_DIR="${AGENTBOX_TEST_DOWNLOAD_DIR:-}" "$python" -I "$STATE_HELPER" --expected-version "$AGENTBOX_VERSION" "$@"
+        AGENTBOX_TEST_DOWNLOAD_DIR="${AGENTBOX_TEST_DOWNLOAD_DIR:-}" \
+        AGENTBOX_TEST_DOCKER_SOCKETS="${AGENTBOX_TEST_DOCKER_SOCKETS:-}" "$python" -I "$STATE_HELPER" --expected-version "$AGENTBOX_VERSION" "$@"
     fi
   elif [[ $DEV_MODE == 1 ]]; then
     env -i PATH=/usr/bin:/bin HOME=/var/empty LC_ALL=C "$python" -I "$STATE_HELPER" --expected-version "$AGENTBOX_VERSION" --development "$@"
   else
     env -i PATH=/usr/bin:/bin HOME=/var/empty LC_ALL=C "$python" -I "$STATE_HELPER" --expected-version "$AGENTBOX_VERSION" "$@"
   fi
+}
+
+run_engine() {
+  local engine="$1" docker_host="$2"
+  shift 2
+  env -i PATH=/usr/bin:/bin HOME=/var/empty LC_ALL=C ${docker_host:+"DOCKER_HOST=$docker_host"} "$engine" "$@"
 }
 
 setup_release() {
@@ -307,7 +315,7 @@ info_command() {
 }
 
 doctor_command() {
-  local option="${1:-}" manifest python home root engine="" state state_name=invalid ready_agents='[]' engine_status=unavailable image_status=not-prepared status=0 image=""
+  local option="${1:-}" manifest python home root engine="" docker_host="" state state_name=invalid ready_agents='[]' engine_status=unavailable image_status=not-prepared status=0 image=""
   [[ -z $option || $option == --json ]] || {
     printf 'usage: agentbox doctor [--json]\n' >&2
     return 64
@@ -323,10 +331,10 @@ doctor_command() {
   state_name="$("$python" -I -c 'import json,sys;print(json.loads(sys.argv[1])["state"])' "$state")"
   ready_agents="$("$python" -I -c 'import json,sys;print(json.dumps(json.loads(sys.argv[1]).get("ready_agents",[]),separators=(",",":")))' "$state")"
   [[ $state_name == ready || $state_name == partial || $state_name == manual-rollback-hold ]] || status=1
-  if engine="$(resolve_engine 2> /dev/null)" && env -i PATH=/usr/bin:/bin HOME=/var/empty LC_ALL=C "$engine" version > /dev/null 2>&1; then
+  if engine="$(resolve_engine 2> /dev/null)" && docker_host="$(run_state docker-host)" && run_engine "$engine" "$docker_host" version > /dev/null 2>&1; then
     engine_status=ok
     if image="$(run_state current-field --root "$root" runtime_image 2> /dev/null)"; then
-      if env -i PATH=/usr/bin:/bin HOME=/var/empty LC_ALL=C "$engine" image inspect "$image" > /dev/null 2>&1; then image_status=ok; else
+      if run_engine "$engine" "$docker_host" image inspect "$image" > /dev/null 2>&1; then image_status=ok; else
         image_status=missing
         status=1
       fi
@@ -391,7 +399,7 @@ launch_agent() {
   esac
   reject_browser_login "$mode" "$@" || return
   reject_vendor_update "$mode" "$@" || return
-  local manifest="" engine python home root physical_root release image plan plan_fields cwd="" gh_token="" user_name state gh
+  local manifest="" engine docker_host python home root physical_root release image plan plan_fields cwd="" gh_token="" user_name state gh
   local workspace="" workspace_fields="" workspace_root="" workspace_metadata=""
   local requested_agent="$mode" prior_release="" after_state="" after_release="" prepare_status=0 reconciliation_failed=0
   python="$(resolve_python)" || return
@@ -435,6 +443,8 @@ launch_agent() {
         :
       else
         prepare_status=$?
+        # Without Docker the active release cannot run either.
+        [[ $prepare_status != 69 ]] || return "$prepare_status"
         if [[ -n $prior_release ]]; then
           after_state="$(run_state inspect --agent "$requested_agent" --root "$root" 2> /dev/null || true)"
           if [[ -n $after_state ]]; then
@@ -451,17 +461,18 @@ launch_agent() {
     fi
   fi
   engine="$(resolve_engine)" || return
+  docker_host="$(run_state docker-host)" || return
   plan="$(run_state launch-plan --agent "$requested_agent" --root "$root")" || return
   plan_fields="$("$python" -I -c 'import json,sys;p=json.loads(sys.argv[1]);v=p["current"];print(v["release_path"]+"\t"+v["runtime_image"]+"\t"+p["runtime_root"])' "$plan")"
   release="${plan_fields%%$'\t'*}"
   plan_fields="${plan_fields#*$'\t'}"
   image="${plan_fields%%$'\t'*}"
   physical_root="${plan_fields#*$'\t'}"
-  if [[ $no_update == 1 ]] && ! env -i PATH=/usr/bin:/bin HOME=/var/empty LC_ALL=C "$engine" version > /dev/null 2>&1; then
+  if [[ $no_update == 1 ]] && ! run_engine "$engine" "$docker_host" version > /dev/null 2>&1; then
     printf 'agentbox: Docker Desktop is unavailable; start Docker Desktop and retry the same command\n' >&2
     return 69
   fi
-  if ! env -i PATH=/usr/bin:/bin HOME=/var/empty LC_ALL=C "$engine" image inspect "$image" > /dev/null 2>&1; then
+  if ! run_engine "$engine" "$docker_host" image inspect "$image" > /dev/null 2>&1; then
     if [[ $no_update == 1 ]]; then
       printf 'agentbox: --no-update active runtime image is missing; retry the same command without `--no-update`\n' >&2
       return 69
@@ -517,11 +528,11 @@ launch_agent() {
   fi
   [[ $mode == codex && -n ${OPENAI_API_KEY:-} ]] && docker_args+=(-e OPENAI_API_KEY)
   docker_args+=("$image" run --protocol 1 --mode "$runtime_mode" --release "$(basename "$release")" -- "$@")
-  local -a state_command=(exec-engine -- "$engine" "${docker_args[@]}")
-  [[ $mode == codex && (${1:-} == login || ${1:-} == logout) ]] && state_command=(exec-locked --root "$root" -- "$engine" "${docker_args[@]}")
+  local -a state_command=(exec-engine --docker-host "$docker_host" -- "$engine" "${docker_args[@]}")
+  [[ $mode == codex && (${1:-} == login || ${1:-} == logout) ]] && state_command=(exec-locked --docker-host "$docker_host" --root "$root" -- "$engine" "${docker_args[@]}")
   if [[ $workspace_only == 1 ]]; then
-    state_command=(exec-engine --without-github -- "$engine" "${docker_args[@]}")
-    [[ $mode == codex && (${1:-} == login || ${1:-} == logout) ]] && state_command=(exec-locked --root "$root" --without-github -- "$engine" "${docker_args[@]}")
+    state_command=(exec-engine --docker-host "$docker_host" --without-github -- "$engine" "${docker_args[@]}")
+    [[ $mode == codex && (${1:-} == login || ${1:-} == logout) ]] && state_command=(exec-locked --docker-host "$docker_host" --root "$root" --without-github -- "$engine" "${docker_args[@]}")
   fi
   if [[ $mode == codex && -n ${OPENAI_API_KEY:-} ]]; then
     if [[ $DEV_MODE == 1 ]]; then

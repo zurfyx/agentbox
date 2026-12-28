@@ -206,6 +206,10 @@ revocation, and macOS privacy implications.
 
 - If a launch says Docker is unavailable, start Docker Desktop and retry the
   same `agentbox claude` or `agentbox codex` command. Setup is not a prerequisite.
+  Agentbox tries `/var/run/docker.sock`, then Docker Desktop's own
+  `~/.docker/run/docker.sock`, and the message lists why each one failed. You do
+  not need Docker Desktop's setting that allows the default Docker socket.
+  Agentbox ignores `DOCKER_HOST` and the selected Docker context.
 - If an upgraded shell reports `invalid choice: 'claude' (choose from
   'prepare', 'validate', 'run')`, the current shell is still resolving the old
   sourced `agentbox` function. Remove its previous `source` line from the shell

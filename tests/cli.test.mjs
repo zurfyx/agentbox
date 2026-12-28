@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import {
   chmodSync,
   copyFileSync,
@@ -378,6 +380,124 @@ exit 99
   assert.match(absentImage.stderr, /image is missing/i);
   assert.match(absentImage.stderr, /without `--no-update`/);
   assert.doesNotMatch(absentImage.stderr, /start Docker Desktop/i);
+});
+
+// A separate process, because `run` blocks this one's event loop.
+async function dockerSocket(t, path, status = "200 OK") {
+  const server = spawn("python3", ["-I", "-c", `
+import socket, sys
+server = socket.socket(socket.AF_UNIX)
+server.bind(sys.argv[1]); server.listen()
+print("ready", flush=True)
+while True:
+    client = server.accept()[0]
+    client.recv(4096)
+    client.sendall(f"HTTP/1.0 {sys.argv[2]}\\r\\n\\r\\n".encode())
+    client.close()
+`, path, status], { stdio: ["ignore", "pipe", "inherit"] });
+  t.after(() => server.kill());
+  await once(server.stdout, "data");
+  return path;
+}
+
+test("Docker calls use the first socket that answers", async (t) => {
+  const prepared = fixture(t);
+  const workspace = resolve(prepared.dir, "project");
+  mkdirSync(workspace);
+  const missing = resolve(prepared.dir, "none.sock");
+  const stale = resolve(prepared.dir, "stale.sock");
+  writeFileSync(stale, "");
+  const first = await dockerSocket(t, resolve(prepared.dir, "a.sock"));
+  const second = await dockerSocket(t, resolve(prepared.dir, "b.sock"));
+  const dead = await dockerSocket(t, resolve(prepared.dir, "c.sock"), "503 Service Unavailable");
+
+  for (const [name, sockets, expected] of [
+    ["default", [first, second], first],
+    ["missing", [missing, second], second],
+    ["stale", [stale, second], second],
+    ["dead", [dead, second], second],
+  ]) {
+    for (const args of [["claude", "hello"], ["codex", "login", "--device-auth"], ["--workspace-only", "claude", "hello"]]) {
+      const engine = recordingEngine(prepared.dir, 0, `${name}-${args.length}-${args[0]}`);
+      const result = run(CLI, args, {
+        cwd: workspace,
+        env: {
+          AGENTBOX_TEST_MODE: "1",
+          AGENTBOX_TEST_MANIFEST: prepared.manifestPath,
+          AGENTBOX_TEST_ENGINE: engine.path,
+          AGENTBOX_TEST_DOCKER_SOCKETS: sockets.join(":"),
+          AGENTBOX_HOME: prepared.home,
+          DOCKER_HOST: "tcp://must-not-forward",
+          GH_TOKEN: "test",
+        },
+      });
+      expectExit(result, 0, `${name}: ${args.join(" ")}`);
+      const environment = readFileSync(engine.environment, "utf8");
+      assert.match(environment, new RegExp(`^DOCKER_HOST=unix://${expected}$`, "m"));
+      assert.doesNotMatch(environment, /must-not-forward/);
+    }
+  }
+});
+
+test("setup and doctor use Docker Desktop's own socket", async (t) => {
+  const prepared = fixture(t);
+  const protocol = resolve(prepared.dir, "protocol-engine");
+  writeProtocolEngine(protocol);
+  const hosts = resolve(prepared.dir, "hosts");
+  const engine = resolve(prepared.dir, "host-engine");
+  writeExecutable(engine, `#!/bin/sh\nprintf '%s\\n' "$DOCKER_HOST" >> '${hosts}'\nexec '${protocol}' "$@"\n`);
+  const second = await dockerSocket(t, resolve(prepared.dir, "b.sock"));
+  const env = {
+    AGENTBOX_TEST_DOCKER_SOCKETS: `${resolve(prepared.dir, "none.sock")}:${second}`,
+    AGENTBOX_TEST_DOWNLOAD_DIR: prepared.downloads,
+  };
+  for (const [args, home] of [[["setup"], resolve(prepared.dir, "fresh")], [["doctor"], prepared.home]]) {
+    rmSync(hosts, { force: true });
+    expectExit(cli(args, prepared, engine, { ...env, AGENTBOX_HOME: home }), 0, args[0]);
+    const seen = readFileSync(hosts, "utf8").trim().split("\n");
+    assert.deepEqual([...new Set(seen)], [`unix://${second}`], args[0]);
+  }
+});
+
+test("an unreachable Docker names every socket tried and runs no engine command", (t) => {
+  const prepared = fixture(t);
+  const sockets = [resolve(prepared.dir, "a.sock"), resolve(prepared.dir, "b.sock")];
+  const env = {
+    AGENTBOX_TEST_DOCKER_SOCKETS: sockets.join(":"),
+    AGENTBOX_TEST_DOWNLOAD_DIR: prepared.downloads,
+  };
+  for (const [name, args, home] of [
+    ["first-launch", ["codex"], resolve(prepared.dir, "fresh")],
+    ["prepared", ["codex"], prepared.home],
+    ["no-update", ["--no-update", "codex"], prepared.home],
+  ]) {
+    const engine = recordingEngine(prepared.dir, 0, name);
+    const result = cli(args, prepared, engine.path, { ...env, AGENTBOX_HOME: home });
+    expectExit(result, 69, name);
+    assert.match(result.stderr, /start Docker Desktop and retry the same command/);
+    for (const socket of sockets) assert.ok(result.stderr.includes(socket), result.stderr);
+    assert.equal(engine.wasCalled(), false, name);
+  }
+
+  const doctor = cli(["doctor", "--json"], prepared, resolve(prepared.dir, "prepared"), env);
+  expectExit(doctor, 1, "doctor");
+  assert.equal(JSON.parse(doctor.stdout).engine, "unavailable");
+  assert.ok(doctor.stderr.includes(sockets[1]), doctor.stderr);
+
+  const upgraded = JSON.parse(readFileSync(prepared.manifestPath, "utf8"));
+  upgraded.runtime.image = `ghcr.io/zurfyx/agentbox-runtime@sha256:${"c".repeat(64)}`;
+  writeManifest(prepared.manifestPath, upgraded);
+  const upgrade = cli(["codex"], prepared, resolve(prepared.dir, "prepared"), env);
+  expectExit(upgrade, 69, "upgrade");
+  assert.doesNotMatch(upgrade.stderr, /running unchanged active release/);
+  assert.equal(upgrade.stderr.match(/start Docker Desktop/g).length, 1, upgrade.stderr);
+});
+
+test("the installed sockets are the default, then Docker Desktop's own", () => {
+  const source = `import runpy, sys; print(*runpy.run_path(sys.argv[1])["docker_sockets"]("/Users/me"))`;
+  const result = run("python3", ["-I", "-c", source, STATE]);
+  expectExit(result, 0, "docker_sockets");
+  assert.equal(result.stdout, "/var/run/docker.sock /Users/me/.docker/run/docker.sock\n");
 });
 
 test("TTY detection maps to Docker stdin and terminal flags", (t) => {
