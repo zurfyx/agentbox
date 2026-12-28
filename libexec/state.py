@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import argparse
 import fcntl
+import functools
 import hashlib
 import json
 import os
 import re
 import resource
 import shutil
+import socket
 import stat
 import subprocess
 import sys
@@ -39,7 +41,10 @@ ALLOWED_CODEX_MEMBER_ROOTS = {"bin", "codex-path", "codex-resources"}
 MAX_CODEX_MEMBERS = 128
 
 class StateError(Exception):
-    pass
+    exit_status = 65
+
+class EngineUnavailable(StateError):
+    exit_status = 69
 
 def fail(message: str) -> NoReturn:
     raise StateError(message)
@@ -406,8 +411,42 @@ def write_activation(path: Path, value: dict[str, Any]) -> None:
     value["checksum"] = "sha256:" + hashlib.sha256(canonical_bytes(unsigned)).hexdigest()
     atomic_json(path, value)
 
-def clean_engine_env() -> dict[str, str]:
-    return {"PATH": "/usr/bin:/bin", "HOME": "/var/empty", "LC_ALL": "C", "LANG": "C"}
+def docker_sockets(account_home: str) -> list[str]:
+    # The first is an optional Docker Desktop setting; the second is its own socket.
+    return ["/var/run/docker.sock", f"{account_home}/.docker/run/docker.sock"]
+
+def ping_docker(path: str) -> None:
+    """Raise OSError unless a Docker engine, not only a listener, answers on this socket."""
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as probe:
+        probe.settimeout(15)
+        probe.connect(path)
+        probe.sendall(b"GET /_ping HTTP/1.0\r\nHost: docker\r\n\r\n")
+        with probe.makefile("rb") as response: status = response.readline(256).split()
+    if len(status) < 2 or not status[0].startswith(b"HTTP/") or status[1] != b"200":
+        raise OSError("no reply from a Docker engine")
+
+@functools.lru_cache(maxsize=None)
+def docker_host() -> str:
+    """Find the Docker socket without reading the user's Docker configuration."""
+    if os.environ.get("AGENTBOX_TEST_MODE") == "1":
+        override = os.environ.get("AGENTBOX_TEST_DOCKER_SOCKETS")
+        if not override: return ""
+        candidates = override.split(":")
+    else:
+        candidates = docker_sockets(pwd.getpwuid(os.getuid()).pw_dir)
+    tried = []
+    for candidate in candidates:
+        try:
+            ping_docker(candidate)
+            return f"unix://{candidate}"
+        except OSError as exc: tried.append(f"{candidate} ({exc.strerror or exc})")
+    raise EngineUnavailable("Docker Desktop is unavailable; start Docker Desktop and retry the same command. "
+                            f"Tried {', '.join(tried)}")
+
+def clean_engine_env(host: str) -> dict[str, str]:
+    environment = {"PATH": "/usr/bin:/bin", "HOME": "/var/empty", "LC_ALL": "C", "LANG": "C"}
+    if host: environment["DOCKER_HOST"] = host
+    return environment
 
 def path_is_within(path: Path, parent: Path) -> bool:
     try:
@@ -605,7 +644,7 @@ def run_checked(argv: list[str], *, capture: bool = False, timeout: int = 900, c
         if cleanup is None: return
         engine, name = cleanup
         try:
-            subprocess.run([str(engine), "rm", "-f", name], env=clean_engine_env(), stdin=subprocess.DEVNULL,
+            subprocess.run([str(engine), "rm", "-f", name], env=clean_engine_env(docker_host()), stdin=subprocess.DEVNULL,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30, check=False)
         except (OSError, subprocess.TimeoutExpired): pass
 
@@ -614,7 +653,7 @@ def run_checked(argv: list[str], *, capture: bool = False, timeout: int = 900, c
 
     try:
         with tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as stderr:
-            result = subprocess.run(argv, env=clean_engine_env(), stdin=subprocess.DEVNULL,
+            result = subprocess.run(argv, env=clean_engine_env(docker_host()), stdin=subprocess.DEVNULL,
                                     stdout=stdout if capture else None, stderr=stderr if capture else None,
                                     timeout=timeout, check=False, preexec_fn=limit_output if capture else None)
             if result.returncode != 0:
@@ -926,8 +965,9 @@ def main() -> int:
     prep.add_argument("--agent", choices=("claude", "codex", "all"), default="all")
     rollback_parser = sub.add_parser("rollback"); rollback_parser.add_argument("--root", required=True, type=Path); rollback_parser.add_argument("--accept-vendor-state-risk", action="store_true")
     workspace = sub.add_parser("workspace-plan"); workspace.add_argument("--cwd", required=True, type=Path); workspace.add_argument("--agentbox-home", required=True, type=Path)
-    locked = sub.add_parser("exec-locked"); locked.add_argument("--root", required=True, type=Path); locked.add_argument("--without-github", action="store_true"); locked.add_argument("argv", nargs=argparse.REMAINDER)
-    execute = sub.add_parser("exec-engine"); execute.add_argument("--without-github", action="store_true"); execute.add_argument("argv", nargs=argparse.REMAINDER)
+    sub.add_parser("docker-host")
+    locked = sub.add_parser("exec-locked"); locked.add_argument("--docker-host", default=""); locked.add_argument("--root", required=True, type=Path); locked.add_argument("--without-github", action="store_true"); locked.add_argument("argv", nargs=argparse.REMAINDER)
+    execute = sub.add_parser("exec-engine"); execute.add_argument("--docker-host", default=""); execute.add_argument("--without-github", action="store_true"); execute.add_argument("argv", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     if hasattr(args, "root"):
         qualify_root(args.root)
@@ -956,6 +996,7 @@ def main() -> int:
         print(json.dumps(rollback(args.root, args.development), sort_keys=True))
     elif args.command == "workspace-plan":
         print(json.dumps(workspace_plan(args.cwd, args.agentbox_home), sort_keys=True))
+    elif args.command == "docker-host": print(docker_host())
     elif args.command == "exec-locked":
         if not args.argv or args.argv[0] != "--" or len(args.argv) == 1: fail("exec-locked requires -- COMMAND [ARG ...]")
         ensure_root(args.root)
@@ -963,13 +1004,13 @@ def main() -> int:
         with os.fdopen(fd, "r+") as lock:
             try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError: fail("another Agentbox authentication operation is running")
-            child_env = clean_engine_env()
+            child_env = clean_engine_env(args.docker_host)
             if not args.without_github: child_env["GH_TOKEN"] = os.environ.get("GH_TOKEN", "")
             if os.environ.get("OPENAI_API_KEY"): child_env["OPENAI_API_KEY"] = os.environ["OPENAI_API_KEY"]
             return subprocess.run(args.argv[1:], env=child_env).returncode
     elif args.command == "exec-engine":
         if not args.argv or args.argv[0] != "--" or len(args.argv) == 1: fail("exec-engine requires -- COMMAND [ARG ...]")
-        child_env = clean_engine_env()
+        child_env = clean_engine_env(args.docker_host)
         if not args.without_github: child_env["GH_TOKEN"] = os.environ.get("GH_TOKEN", "")
         if os.environ.get("OPENAI_API_KEY"): child_env["OPENAI_API_KEY"] = os.environ["OPENAI_API_KEY"]
         os.execve(args.argv[1], args.argv[1:], child_env)
@@ -978,4 +1019,4 @@ def main() -> int:
 if __name__ == "__main__":
     try: raise SystemExit(main())
     except StateError as exc:
-        print(f"agentbox: {exc}", file=sys.stderr); raise SystemExit(65)
+        print(f"agentbox: {exc}", file=sys.stderr); raise SystemExit(exc.exit_status)
