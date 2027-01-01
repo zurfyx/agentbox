@@ -100,5 +100,8 @@ test("no other host's config is left in the repository", () => {
 });
 
 test("the footer names the author, and links the author's site", () => {
-  assert.match(read("site/src/layouts/Base.astro"), /© 2026 <a href="https:\/\/rovira\.sh">Gerard Rovira<\/a> · /);
+  assert.match(
+    read("site/src/layouts/Base.astro"),
+    /© \{new Date\(\)\.getFullYear\(\)\} <a href="https:\/\/rovira\.sh">Gerard Rovira<\/a> · /,
+  );
 });
